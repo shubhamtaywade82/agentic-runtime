@@ -63,6 +63,8 @@ function nsToMs(v?: number): number {
   return typeof v === "number" && v >= 0 ? v / 1_000_000 : -1;
 }
 
+type StreamChatRequest = Extract<Parameters<OllamaClient["chat"]>[0], { stream: true }>;
+
 /**
  * OllamaThoughtProcess - Adapter for \@nemesis-oss/ollama-sdk.
  * 
@@ -84,12 +86,12 @@ export class OllamaThoughtProcess implements ThoughtProcess {
   private onThinking?: ((delta: string) => void) | undefined;
 
   constructor(
-    cfg: ThoughtPortConfig | { client: OllamaClient | any; model?: string; onToken?: ((delta: string) => void) | undefined; onThinking?: ((delta: string) => void) | undefined },
+    cfg: ThoughtPortConfig | { client: OllamaClient; model?: string; onToken?: ((delta: string) => void) | undefined; onThinking?: ((delta: string) => void) | undefined },
     modelAlias?: string,
   ) {
     if ("client" in cfg) {
       this.remote = cfg.client;
-      this.modelAlias = cfg.model ?? (cfg.client as any).model ?? "openbmb/minicpm5-2b";
+      this.modelAlias = cfg.model ?? (cfg.client as { model?: string }).model ?? "openbmb/minicpm5-2b";
       this.defaults = {};
       this.onToken = cfg.onToken;
       this.onThinking = cfg.onThinking;
@@ -125,7 +127,7 @@ export class OllamaThoughtProcess implements ThoughtProcess {
     },
   ): Promise<SDKChatResponse> {
     payload.stream = true;
-    const stream = await (this.remote as any).chat(payload);
+    const stream = await this.remote.chat(payload as unknown as StreamChatRequest);
     for await (const event of stream) {
       if (opts.aborted() || opts.abortSignal.aborted) {
         stream.abort?.();
@@ -233,7 +235,7 @@ export class OllamaThoughtProcess implements ThoughtProcess {
         });
       } else {
         payload.stream = false;
-        const response = await this.remote.chat(payload as any);
+        const response = await this.remote.chat(payload as unknown as Parameters<OllamaClient["chat"]>[0]);
         r = response as unknown as SDKChatResponse;
       }
       

@@ -1566,7 +1566,7 @@ export const ObservabilityEventSchema: z.ZodObject<{
 // @public
 export class OllamaThoughtProcess implements ThoughtProcess {
     constructor(cfg: ThoughtPortConfig | {
-        client: OllamaClient | any;
+        client: OllamaClient;
         model?: string;
         onToken?: ((delta: string) => void) | undefined;
         onThinking?: ((delta: string) => void) | undefined;
@@ -2364,7 +2364,7 @@ export class ToolInvocationError extends Error {
 
 // @public
 export class ToolkitCatalogue {
-    constructor(sinkOrTools?: EventSink | Array<ToolDefinition | any>, sentinel?: ResourceSentinel | undefined);
+    constructor(sinkOrTools?: EventSink | Array<ToolDefinition | Record<string, unknown>>, sentinel?: ResourceSentinel | undefined);
     executeDirect<TArgs extends Record<string, unknown>>(handle: string, args: TArgs, lease: SandboxLease, cancelToken: AbortSignal): Promise<ToolResult>;
     forwardIntent(intent: ToolCallRequest, lease: SandboxLease, cancelToken: AbortSignal): Promise<ForwardResult>;
     get(handle: string): ToolDefinition | undefined;

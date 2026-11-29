@@ -9,6 +9,8 @@ import type {
   JSONSchema7,
   Contract,
   ResourceClass,
+  GrantLevel,
+  ResourceLease,
 } from "../core/types.js";
 import type { ResourceSentinel } from "../sentinel/index.js";
 import { TOOL_METRICS, TOOL_LABEL_KEYS } from "../observability/metrics.js";
@@ -68,13 +70,30 @@ export interface ForwardResult {
   body: string; // Fenced with <result_trust_level="untrusted-data">
 }
 
-function adaptToToolDefinition(raw: any): ToolDefinition {
+type ToolArgs = Record<string, unknown>;
+
+/** Loose tool shape accepted from callers: native definitions or `{name, description, parameters, execute}` objects. */
+interface RawTool {
+  name?: string;
+  handle?: string;
+  description?: string;
+  caption?: string;
+  parameters?: Contract<ToolArgs>;
+  argsShape?: Contract<ToolArgs>;
+  resourceClass?: ResourceClass;
+  effects?: ToolDefinition["effects"];
+  grantLevel?: GrantLevel;
+  execute?(args: ToolArgs): unknown;
+  invoke?(args: ToolArgs, lease: SandboxLease | ResourceLease, cancelToken: AbortSignal): unknown;
+}
+
+function adaptToToolDefinition(raw: RawTool): ToolDefinition {
   if (raw && typeof raw.invoke === "function" && typeof raw.handle === "string") {
-    return raw;
+    return raw as ToolDefinition;
   }
-  const handle = raw.name || raw.handle;
+  const handle = raw.name || raw.handle || "";
   const caption = raw.description || raw.caption || handle;
-  const argsShape = raw.parameters || raw.argsShape;
+  const argsShape = (raw.parameters || raw.argsShape) as Contract<ToolArgs>;
   return {
     handle,
     caption,
@@ -83,12 +102,12 @@ function adaptToToolDefinition(raw: any): ToolDefinition {
     effects: raw.effects ?? "pure",
     grantLevel: raw.grantLevel ?? "auto",
     reflect: (res: ToolResult) => (res && typeof res === "object" && "output" in res ? res.output : res),
-    invoke: async (args: any, lease: any, cancelToken: any): Promise<ToolResult> => {
+    invoke: async (args, lease, cancelToken): Promise<ToolResult> => {
       const start = performance.now();
       try {
-        const out = raw.execute ? await raw.execute(args) : await raw.invoke(args, lease, cancelToken);
+        const out = raw.execute ? await raw.execute(args) : await raw.invoke?.(args, lease, cancelToken);
         return {
-          toolCallId: (lease as any)?.toolCallId ?? "",
+          toolCallId: (lease as { toolCallId?: string })?.toolCallId ?? "",
           name: handle,
           success: true,
           output: out,
@@ -97,7 +116,7 @@ function adaptToToolDefinition(raw: any): ToolDefinition {
         };
       } catch (err) {
         return {
-          toolCallId: (lease as any)?.toolCallId ?? "",
+          toolCallId: (lease as { toolCallId?: string })?.toolCallId ?? "",
           name: handle,
           success: false,
           output: err instanceof Error ? err.message : String(err),
@@ -126,13 +145,13 @@ export class ToolkitCatalogue {
   private sink: EventSink;
 
   constructor(
-    sinkOrTools?: EventSink | Array<ToolDefinition | any>,
+    sinkOrTools?: EventSink | Array<ToolDefinition | Record<string, unknown>>,
     private sentinel?: ResourceSentinel,
   ) {
     if (Array.isArray(sinkOrTools)) {
       this.sink = { emit: () => {} };
       for (const t of sinkOrTools) {
-        this.place(adaptToToolDefinition(t));
+        this.place(adaptToToolDefinition(t as RawTool));
       }
     } else {
       this.sink = sinkOrTools ?? { emit: () => {} };

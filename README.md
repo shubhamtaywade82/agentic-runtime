@@ -51,7 +51,7 @@ pnpm add zod@^3.24 @nemesis-oss/ollama-sdk@^1.3.0
 pnpm add @nemesis-oss/agentic-runtime@^0.2.0
 ```
 
-**Node:** `>=20` (ESM only). MCP support uses only Node builtins (`child_process`, `fetch`) — no additional dependencies.
+**Node:** `>=22` (ESM only). MCP support uses only Node builtins (`child_process`, `fetch`) — no additional dependencies.
 
 ## Quickstart (high-level API)
 

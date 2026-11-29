@@ -222,8 +222,8 @@ export class AgentRunner {
       const hands = opts.hands;
       if (hands instanceof ToolkitCatalogue) {
         this.catalogue = hands;
-      } else if (hands && (hands as any).catalogue instanceof ToolkitCatalogue) {
-        this.catalogue = (hands as any).catalogue;
+      } else if (hands && (hands as { catalogue?: unknown }).catalogue instanceof ToolkitCatalogue) {
+        this.catalogue = (hands as { catalogue: ToolkitCatalogue }).catalogue;
       } else {
         this.catalogue = opts.catalogue ?? new ToolkitCatalogue({ emit: () => {} });
       }
