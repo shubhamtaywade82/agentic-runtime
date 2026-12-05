@@ -1,0 +1,14 @@
+schemaVersion: 1
+name: agentic-runtime
+kind: agent-runtime
+stack:
+  - node-typescript
+commands:
+  test:
+    - ['pnpm', 'test']
+  lint:
+    - ['pnpm', 'lint']
+  build:
+    - ['pnpm', 'build']
+release:
+  channel: npm
